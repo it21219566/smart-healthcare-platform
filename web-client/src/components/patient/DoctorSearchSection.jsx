@@ -41,8 +41,17 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
     setReportDesc("");
     setFileInputKey((k) => k + 1);
     try {
-      const available = await doctorService.getAvailableSlots(doc.id);
-      setSlots(available || []);
+      const todayStr = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD local date
+      const available = (await doctorService.getAvailableSlots(doc.id)) || [];
+      setSlots(
+        available.filter(
+          (s) =>
+            !s.booked &&
+            !s.expired &&
+            s.slotStatus !== "EXPIRED_UNBOOKED" &&
+            s.availableDate >= todayStr
+        )
+      );
     } catch (err) {
       notify("Could not load slots: " + err.message);
     }
@@ -51,6 +60,13 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
   const handleBookSlot = async (slot) => {
     if (!patientRecord) {
       notify("Please click 'Save Patient Profile' first before booking!");
+      return;
+    }
+
+    const todayStr = new Date().toLocaleDateString("en-CA");
+    if (slot.expired || slot.slotStatus === "EXPIRED_UNBOOKED" || slot.availableDate < todayStr) {
+      notify("This time slot has expired and cannot be booked.");
+      if (selectedDoctor) viewSlots(selectedDoctor);
       return;
     }
 
@@ -111,6 +127,7 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
       setPendingBooking({ appointment: booked, payment: initRes.payment });
     } catch (err) {
       notify("Booking failed: " + err.message);
+      if (selectedDoctor) viewSlots(selectedDoctor);
     } finally {
       setBooking(false);
     }

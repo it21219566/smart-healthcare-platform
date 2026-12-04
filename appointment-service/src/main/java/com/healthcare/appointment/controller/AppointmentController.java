@@ -43,6 +43,9 @@ public class AppointmentController {
         } catch (HttpClientErrorException.Conflict e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("message", "Selected time slot is already booked."));
+        } catch (HttpClientErrorException.Gone e) {
+            return ResponseEntity.status(HttpStatus.GONE)
+                    .body(Map.of("message", "Selected time slot has expired and cannot be booked."));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("message", "Unable to verify slot with Doctor Service: " + e.getMessage()));

@@ -11,7 +11,13 @@ function getMinutesDiff(startStr, endStr) {
   return eh * 60 + em - (sh * 60 + sm);
 }
 
+function getLocalTodayStr() {
+  return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local timezone
+}
+
 export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], onUpdated, notify }) {
+  const todayStr = getLocalTodayStr();
+
   const [profile, setProfile] = useState({
     fullName: user.fullName || "",
     email: "",
@@ -22,7 +28,7 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
   });
 
   const [slotForm, setSlotForm] = useState({
-    availableDate: "2026-11-25",
+    availableDate: todayStr,
     startTime: "16:00",
     endTime: "16:30",
   });
@@ -33,6 +39,16 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
 
   const durationMins = getMinutesDiff(slotForm.startTime, slotForm.endTime);
   const previewCount = durationMins >= 30 ? Math.floor(durationMins / 10) : 0;
+  const isPastDate = !slotForm.availableDate || slotForm.availableDate < todayStr;
+
+  // Hide expired unbooked slots (defense-in-depth alongside doctor-service filtering)
+  const activeOpenSlots = slots.filter(
+    (s) =>
+      !s.booked &&
+      !s.expired &&
+      s.slotStatus !== "EXPIRED_UNBOOKED" &&
+      s.availableDate >= todayStr
+  );
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -49,6 +65,10 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
     e.preventDefault();
     if (!doctorRecord) {
       notify("Doctor profile not found!");
+      return;
+    }
+    if (isPastDate) {
+      notify("Cannot publish availability slots for a past date.");
       return;
     }
     if (durationMins < 30) {
@@ -146,6 +166,7 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
         <form onSubmit={handleAddSlot} className="space-y-3 text-xs">
           <input
             type="date"
+            min={todayStr}
             required
             value={slotForm.availableDate}
             onChange={(e) => setSlotForm({ ...slotForm, availableDate: e.target.value })}
@@ -175,7 +196,11 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
           </div>
 
           <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700 text-[11px]">
-            {durationMins >= 30 ? (
+            {isPastDate ? (
+              <span className="text-red-400">
+                Please choose today ({todayStr}) or a future date.
+              </span>
+            ) : durationMins >= 30 ? (
               <span className="text-emerald-400">
                 Will automatically generate <strong>{previewCount} slots</strong> (10 mins each)
               </span>
@@ -188,20 +213,20 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
 
           <button
             type="submit"
-            disabled={durationMins < 30}
+            disabled={durationMins < 30 || isPastDate}
             className="w-full py-2.5 rounded-lg bg-[#1e2a5e] border border-[#fed352]/50 text-[#fed352] font-bold disabled:opacity-40"
           >
             + Generate & Publish {previewCount > 0 ? `${previewCount} Slots` : "Slots"}
           </button>
         </form>
 
-        {slots.length > 0 && (
+        {activeOpenSlots.length > 0 && (
           <div className="mt-4 pt-3 border-t border-slate-800">
             <p className="text-[11px] font-semibold text-slate-300 mb-2">
-              Open Unbooked Slots ({slots.length})
+              Open Unbooked Slots ({activeOpenSlots.length})
             </p>
             <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-              {slots.map((s) => (
+              {activeOpenSlots.map((s) => (
                 <span
                   key={s.id}
                   className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200 flex items-center gap-1"
