@@ -6,6 +6,7 @@ import com.healthcare.appointment.entity.AppointmentStatus;
 import com.healthcare.appointment.repository.AppointmentRepository;
 import com.healthcare.appointment.service.NotificationPublisher;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/appointments")
 @RequiredArgsConstructor
+@Slf4j
 public class AppointmentController {
 
     private final AppointmentRepository appointmentRepository;
@@ -30,7 +32,7 @@ public class AppointmentController {
     @Value("${services.doctor-service-url}")
     private String doctorServiceUrl;
 
-    // 1. Book an Appointment (Sync REST slot lock -> PENDING_PAYMENT Saga state)
+    // 1. Book an Appointment (Sync REST slot lock -> PENDING_PAYMENT Saga state with rollback guard)
     @PostMapping("/book")
     public ResponseEntity<?> bookAppointment(@RequestBody Appointment request) {
         String lockSlotUrl = doctorServiceUrl + "/api/doctors/slots/" + request.getSlotId() + "/book?booked=true";
@@ -47,16 +49,22 @@ public class AppointmentController {
         }
 
         // Step 2: Reserve appointment in PENDING_PAYMENT state (10-minute payment window)
-        // Jitsi link generation and confirmation notification now run in PaymentResultConsumer
-        // once payment.result.queue delivers a COMPLETED PaymentEvent.
+        // If local persistence fails, immediately release the locked slot in doctor-service.
         request.setStatus(AppointmentStatus.PENDING_PAYMENT);
         request.setCreatedAt(LocalDateTime.now());
         request.setPaymentExpiresAt(LocalDateTime.now().plusMinutes(10));
         request.setMeetingLink(null);
 
-        Appointment saved = appointmentRepository.save(request);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        try {
+            Appointment saved = appointmentRepository.save(request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        } catch (Exception e) {
+            log.error("Failed to save appointment for slot #{}. Rolling back slot lock: {}",
+                    request.getSlotId(), e.getMessage());
+            releaseSlot(request.getSlotId());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Failed to save appointment. Locked time slot has been released."));
+        }
     }
 
     // 2. Get Appointments for a Patient
@@ -86,10 +94,7 @@ public class AppointmentController {
                     if (status == AppointmentStatus.CANCELLED
                             || status == AppointmentStatus.REJECTED
                             || status == AppointmentStatus.PAYMENT_FAILED) {
-                        try {
-                            String unlockUrl = doctorServiceUrl + "/api/doctors/slots/" + appointment.getSlotId() + "/book?booked=false";
-                            restTemplate.exchange(unlockUrl, HttpMethod.PUT, null, Map.class);
-                        } catch (Exception ignored) {}
+                        releaseSlot(appointment.getSlotId());
                     }
 
                     // Publish status change notification to ActiveMQ
@@ -109,5 +114,17 @@ public class AppointmentController {
                     return ResponseEntity.ok(updated);
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    private void releaseSlot(Long slotId) {
+        if (slotId == null) return;
+        try {
+            String unlockUrl = doctorServiceUrl + "/api/doctors/slots/" + slotId + "/book?booked=false";
+            restTemplate.exchange(unlockUrl, HttpMethod.PUT, null, Map.class);
+            log.info("Compensating action succeeded: released slot #{} in doctor-service", slotId);
+        } catch (Exception ex) {
+            log.error("Compensating action failed: could not release slot #{} in doctor-service: {}",
+                    slotId, ex.getMessage());
+        }
     }
 }

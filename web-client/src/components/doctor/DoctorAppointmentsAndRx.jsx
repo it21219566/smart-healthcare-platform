@@ -7,30 +7,35 @@ import { appointmentService } from "@/services/appointmentService";
 import { doctorService } from "@/services/doctorService";
 
 const STATUS_STYLES = {
-  BOOKED: {
-    card: "bg-amber-500/10 border-amber-500/50",
-    badge: "bg-amber-500/20 text-amber-300 border border-amber-400/40",
-    dot: "bg-amber-400",
-  },
-  PENDING: {
-    card: "bg-amber-500/10 border-amber-500/50",
-    badge: "bg-amber-500/20 text-amber-300 border border-amber-400/40",
-    dot: "bg-amber-400",
+  PENDING_PAYMENT: {
+    badge: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+    card: "border-amber-500/30",
+    label: "Pending Payment",
   },
   CONFIRMED: {
-    card: "bg-emerald-500/10 border-emerald-500/50",
-    badge: "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40",
-    dot: "bg-emerald-400",
+    badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+    card: "border-emerald-500/30",
+    label: "Confirmed",
   },
   COMPLETED: {
-    card: "bg-blue-500/10 border-blue-500/50",
-    badge: "bg-blue-500/20 text-blue-300 border border-blue-400/40",
-    dot: "bg-blue-400",
+    badge: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+    card: "border-sky-500/30",
+    label: "Completed",
   },
   CANCELLED: {
-    card: "bg-red-500/10 border-red-500/50",
-    badge: "bg-red-500/20 text-red-300 border border-red-400/40",
-    dot: "bg-red-400",
+    badge: "bg-slate-500/20 text-slate-300 border-slate-500/40",
+    card: "border-slate-700",
+    label: "Cancelled",
+  },
+  REJECTED: {
+    badge: "bg-orange-500/20 text-orange-300 border-orange-500/40",
+    card: "border-orange-500/30",
+    label: "Rejected",
+  },
+  PAYMENT_FAILED: {
+    badge: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+    card: "border-rose-500/40",
+    label: "Payment Failed",
   },
 };
 
