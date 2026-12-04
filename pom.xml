@@ -14,5 +14,6 @@
         <module>doctor-service</module>
         <module>appointment-service</module>
         <module>notification-service</module>
+        <module>payment-service</module>
     </modules>
 </project>

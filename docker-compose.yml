@@ -121,11 +121,13 @@ services:
       PATIENT_SERVICE_URL: http://patient-service:8082
       DOCTOR_SERVICE_URL: http://doctor-service:8083
       APPOINTMENT_SERVICE_URL: http://appointment-service:8084
+      PAYMENT_SERVICE_URL: http://payment-service:8086
     depends_on:
       - auth-service
       - patient-service
       - doctor-service
       - appointment-service
+      - payment-service
     networks:
       - healthcare-net
 
@@ -139,6 +141,25 @@ services:
       NEXT_PUBLIC_API_URL: http://localhost:8080
     depends_on:
       - api-gateway
+    networks:
+      - healthcare-net
+
+  payment-service:
+    build: ./payment-service
+    image: smarthealth/payment-service:1.0
+    container_name: payment-service
+    ports:
+      - "8086:8086"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/payment_db
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=password123
+      - SPRING_ACTIVEMQ_BROKER_URL=tcp://activemq:61616
+      - PAYHERE_MERCHANT_ID=${PAYHERE_MERCHANT_ID:-1221149}
+      - PAYHERE_MERCHANT_SECRET=${PAYHERE_MERCHANT_SECRET:-sandbox_secret_placeholder}
+    depends_on:
+      - postgres
+      - activemq
     networks:
       - healthcare-net
 

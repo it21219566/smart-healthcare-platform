@@ -17,7 +17,6 @@ import org.springframework.web.client.RestTemplate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/appointments")
@@ -31,7 +30,7 @@ public class AppointmentController {
     @Value("${services.doctor-service-url}")
     private String doctorServiceUrl;
 
-    // 1. Book an Appointment (Sync REST to Doctor Service + Async Event to ActiveMQ)
+    // 1. Book an Appointment (Sync REST slot lock -> PENDING_PAYMENT Saga state)
     @PostMapping("/book")
     public ResponseEntity<?> bookAppointment(@RequestBody Appointment request) {
         String lockSlotUrl = doctorServiceUrl + "/api/doctors/slots/" + request.getSlotId() + "/book?booked=true";
@@ -47,26 +46,15 @@ public class AppointmentController {
                     .body(Map.of("message", "Unable to verify slot with Doctor Service: " + e.getMessage()));
         }
 
-        // Step 2: Generate a Jitsi Meet Telemedicine link and save the appointment
-        request.setStatus(AppointmentStatus.CONFIRMED);
+        // Step 2: Reserve appointment in PENDING_PAYMENT state (10-minute payment window)
+        // Jitsi link generation and confirmation notification now run in PaymentResultConsumer
+        // once payment.result.queue delivers a COMPLETED PaymentEvent.
+        request.setStatus(AppointmentStatus.PENDING_PAYMENT);
         request.setCreatedAt(LocalDateTime.now());
-        request.setMeetingLink("https://meet.jit.si/SmartHealth-Consult-" + UUID.randomUUID().toString().substring(0, 8));
+        request.setPaymentExpiresAt(LocalDateTime.now().plusMinutes(10));
+        request.setMeetingLink(null);
 
         Appointment saved = appointmentRepository.save(request);
-
-        // Step 3: Publish event asynchronously to ActiveMQ
-        notificationPublisher.publishAppointmentEvent(AppointmentEvent.builder()
-                .appointmentId(saved.getId())
-                .eventType("BOOKED")
-                .patientName(saved.getPatientName())
-                .patientEmail(saved.getPatientEmail())
-                .patientPhone(saved.getPatientPhone())
-                .doctorName(saved.getDoctorName())
-                .doctorEmail(saved.getDoctorEmail())
-                .appointmentDate(String.valueOf(saved.getAppointmentDate()))
-                .startTime(String.valueOf(saved.getStartTime()))
-                .meetingLink(saved.getMeetingLink())
-                .build());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -94,8 +82,10 @@ public class AppointmentController {
                     appointment.setStatus(status);
                     Appointment updated = appointmentRepository.save(appointment);
 
-                    // If cancelled or rejected, release the slot in doctor-service
-                    if (status == AppointmentStatus.CANCELLED || status == AppointmentStatus.REJECTED) {
+                    // If cancelled, rejected, or payment failed, release the slot in doctor-service
+                    if (status == AppointmentStatus.CANCELLED
+                            || status == AppointmentStatus.REJECTED
+                            || status == AppointmentStatus.PAYMENT_FAILED) {
                         try {
                             String unlockUrl = doctorServiceUrl + "/api/doctors/slots/" + appointment.getSlotId() + "/book?booked=false";
                             restTemplate.exchange(unlockUrl, HttpMethod.PUT, null, Map.class);

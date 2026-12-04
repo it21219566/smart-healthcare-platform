@@ -51,4 +51,7 @@ public class Appointment {
     private AppointmentStatus status;
 
     private LocalDateTime createdAt;
+
+    private Double consultationFee;
+    private LocalDateTime paymentExpiresAt;
 }

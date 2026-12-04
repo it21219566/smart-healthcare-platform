@@ -34,11 +34,12 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
             ServerHttpRequest request = exchange.getRequest();
             String path = request.getURI().getPath();
 
-            // Public routes: Login, Patient Registration, Public Doctor Search, and Report Downloads
+            // Public routes: Login, Patient Registration, Public Doctor Search, Report Downloads, and PayHere Webhook
             if (path.equals("/api/auth/login") ||
                 path.equals("/api/auth/register") ||
                 (path.startsWith("/api/doctors/search") && request.getMethod().name().equals("GET")) ||
-                (path.startsWith("/api/patients/reports/") && path.endsWith("/download"))) {
+                (path.startsWith("/api/patients/reports/") && path.endsWith("/download")) ||
+                (path.equals("/api/payments/payhere/notify") && request.getMethod().name().equals("POST"))) {
                 return chain.filter(exchange);
             }
 

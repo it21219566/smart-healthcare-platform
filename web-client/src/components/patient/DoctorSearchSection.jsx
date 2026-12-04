@@ -5,6 +5,8 @@ import { Search, Clock, Paperclip } from "lucide-react";
 import { doctorService } from "@/services/doctorService";
 import { appointmentService } from "@/services/appointmentService";
 import { patientService } from "@/services/patientService";
+import { paymentService } from "@/services/paymentService";
+import PaymentCheckoutModal from "./PaymentCheckoutModal";
 
 export default function DoctorSearchSection({ patientRecord, onBooked, notify }) {
   const [specialtyQuery, setSpecialtyQuery] = useState("");
@@ -15,7 +17,9 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
   const [symptoms, setSymptoms] = useState("");
   const [reportFiles, setReportFiles] = useState([]);
   const [reportDesc, setReportDesc] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [booking, setBooking] = useState(false);
+  const [pendingBooking, setPendingBooking] = useState(null);
 
   useEffect(() => {
     handleSearch("");
@@ -35,6 +39,7 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
     setSymptoms("");
     setReportFiles([]);
     setReportDesc("");
+    setFileInputKey((k) => k + 1);
     try {
       const available = await doctorService.getAvailableSlots(doc.id);
       setSlots(available || []);
@@ -51,7 +56,9 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
 
     setBooking(true);
     try {
-      // 1. Book appointment & lock slot synchronously
+      const fee = selectedDoctor.consultationFee || 2500;
+
+      // 1. Lock slot synchronously in doctor-service & create PENDING_PAYMENT appointment
       const booked = await appointmentService.book({
         patientId: patientRecord.id,
         patientName: patientRecord.fullName,
@@ -64,8 +71,9 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
         slotId: slot.id,
         appointmentDate: slot.availableDate,
         startTime: slot.startTime,
+        consultationFee: fee,
         reason,
-        symptoms
+        symptoms,
       });
 
       // 2. Upload any attached medical reports linked to this appointment ID
@@ -82,20 +90,38 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
         );
       }
 
+      // 3. Initiate payment in payment-service and open Saga Checkout Modal
+      const initRes = await paymentService.initiate({
+        appointmentId: booked.id,
+        patientId: patientRecord.id,
+        amount: fee,
+        currency: "LKR",
+      });
+
       const fileMsg =
-        reportFiles.length > 0 ? ` with ${reportFiles.length} medical report(s) attached` : "";
-      notify(`Appointment #${booked?.id} booked${fileMsg}! Confirmation sent via ActiveMQ.`);
+        reportFiles.length > 0 ? ` (${reportFiles.length} report(s) attached)` : "";
+      notify(
+        `Slot locked for Appointment #${booked.id}${fileMsg}. Complete payment within 10 minutes to confirm.`
+      );
 
       setReportFiles([]);
-      setSymptoms("");
       setReportDesc("");
-      viewSlots(selectedDoctor);
-      onBooked();
+      setSymptoms("");
+      setFileInputKey((k) => k + 1);
+      setPendingBooking({ appointment: booked, payment: initRes.payment });
     } catch (err) {
       notify("Booking failed: " + err.message);
     } finally {
       setBooking(false);
     }
+  };
+
+  const handleModalDone = () => {
+    setPendingBooking(null);
+    if (selectedDoctor) {
+      viewSlots(selectedDoctor);
+    }
+    onBooked();
   };
 
   return (
@@ -157,6 +183,7 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
             Book Consultation with {selectedDoctor.fullName}
           </h4>
 
+          {/* Brief Reason & Detailed Symptoms */}
           <div className="space-y-2">
             <div>
               <label className="block text-[11px] font-semibold text-slate-300 mb-1">
@@ -191,6 +218,7 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
               <Paperclip className="w-3.5 h-3.5" /> Attach Medical Reports for Doctor (Optional)
             </label>
             <input
+              key={fileInputKey}
               type="file"
               multiple
               onChange={(e) => setReportFiles(Array.from(e.target.files || []))}
@@ -225,13 +253,20 @@ export default function DoctorSearchSection({ patientRecord, onBooked, notify })
                 >
                   <Clock className="w-3.5 h-3.5" />
                   {slot.availableDate} ({String(slot.startTime).slice(0, 5)}–{String(slot.endTime).slice(0, 5)}) —{" "}
-                  {booking ? "Booking..." : "Book Now"}
+                  {booking ? "Locking Slot..." : "Book & Pay"}
                 </button>
               ))}
             </div>
           )}
         </div>
       )}
+
+      <PaymentCheckoutModal
+        pendingBooking={pendingBooking}
+        notify={notify}
+        onClose={handleModalDone}
+        onFinished={handleModalDone}
+      />
     </div>
   );
 }

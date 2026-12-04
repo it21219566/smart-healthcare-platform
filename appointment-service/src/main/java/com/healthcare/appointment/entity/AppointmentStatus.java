@@ -1,9 +1,10 @@
 package com.healthcare.appointment.entity;
 
 public enum AppointmentStatus {
-    PENDING,
+    PENDING_PAYMENT,
     CONFIRMED,
     COMPLETED,
     CANCELLED,
-    REJECTED
+    REJECTED,
+    PAYMENT_FAILED
 }
