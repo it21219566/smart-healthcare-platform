@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlusCircle, ShieldCheck, CheckCircle } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { authService } from "@/services/authService";
 import { doctorService } from "@/services/doctorService";
+
+function formatLkr(amount) {
+  return `LKR ${Number(amount || 0).toLocaleString("en-LK")}`;
+}
 
 export default function AdminWorkspace({ notify }) {
   const [doctors, setDoctors] = useState([]);
@@ -55,7 +59,7 @@ export default function AdminWorkspace({ notify }) {
       });
 
       notify(
-        `Doctor ${docForm.fullName} onboarded! Account & Profile created (must rotate password on first login).`
+        `Doctor ${docForm.fullName} onboarded. Account and profile created (password rotation required on first login).`
       );
       setDocForm({
         fullName: "",
@@ -77,154 +81,206 @@ export default function AdminWorkspace({ notify }) {
   const approveDoctor = async (docId) => {
     try {
       await doctorService.verifyDoctor(docId);
-      notify(`Doctor #${docId} verified!`);
+      notify(`Doctor #${docId} verified.`);
       loadDoctors();
     } catch (err) {
       notify("Verification failed: " + err.message);
     }
   };
 
+  const verifiedCount = doctors.filter((d) => d.verified).length;
+  const pendingCount = doctors.length - verifiedCount;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      {/* Left Column: Admin Form to Onboard a New Doctor */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 className="text-base font-bold text-[#fed352] flex items-center gap-2 mb-4">
-          <PlusCircle className="w-4 h-4" /> Onboard New Doctor
-        </h2>
-        <form onSubmit={handleAddDoctor} className="space-y-3 text-xs">
-          <div>
-            <label className="block text-slate-400 mb-1">Doctor Full Name</label>
-            <input
-              type="text"
-              required
-              placeholder="Dr. Kasun Perera"
-              value={docForm.fullName}
-              onChange={(e) => setDocForm({ ...docForm, fullName: e.target.value })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
-            />
+    <div className="space-y-6">
+      {/* Admin Registry Heading */}
+      <div className="border-b border-[#D8E2DF] pb-4">
+        <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-[#102421]">
+          Admin specialist registry
+        </h1>
+        <p className="mt-1 max-w-[65ch] text-[15px] text-[#4B615D]">
+          Onboard new doctors with temporary credentials and verify SLMC registrations before they
+          appear to patients.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Onboard New Doctor */}
+        <section className="rounded-2xl border border-[#D8E2DF] bg-white p-6 lg:col-span-4">
+          <div className="mb-4 border-b border-[#D8E2DF] pb-4">
+            <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
+              Onboard new doctor
+            </h2>
+            <p className="mt-1 text-[13px] text-[#4B615D]">
+              Creates both the login account and verified clinical profile.
+            </p>
           </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Login Email</label>
-            <input
-              type="email"
-              required
-              placeholder="kasun@hospital.lk"
-              value={docForm.email}
-              onChange={(e) => setDocForm({ ...docForm, email: e.target.value })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">
-              One-Time Temporary Password (min 8 chars)
-            </label>
-            <input
-              type="password"
-              required
-              placeholder="••••••••"
-              value={docForm.password}
-              onChange={(e) => setDocForm({ ...docForm, password: e.target.value })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Specialty</label>
-            <input
-              type="text"
-              required
-              placeholder="Cardiologist / Dermatologist / Pediatrician"
-              value={docForm.specialty}
-              onChange={(e) => setDocForm({ ...docForm, specialty: e.target.value })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-slate-400 mb-1">Qualifications</label>
-            <input
-              type="text"
-              required
-              placeholder="MBBS, MD (Colombo)"
-              value={docForm.qualification}
-              onChange={(e) => setDocForm({ ...docForm, qualification: e.target.value })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+
+          <form onSubmit={handleAddDoctor} className="space-y-3.5">
             <div>
-              <label className="block text-slate-400 mb-1">SLMC Reg No</label>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Doctor full name
+              </label>
               <input
                 type="text"
                 required
-                placeholder="SLMC-44210"
-                value={docForm.slmcRegNumber}
-                onChange={(e) => setDocForm({ ...docForm, slmcRegNumber: e.target.value })}
-                className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
+                placeholder="Dr. Kasun Perera"
+                value={docForm.fullName}
+                onChange={(e) => setDocForm({ ...docForm, fullName: e.target.value })}
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
               />
             </div>
+
             <div>
-              <label className="block text-slate-400 mb-1">Fee (LKR)</label>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Login email
+              </label>
               <input
-                type="number"
+                type="email"
                 required
-                value={docForm.consultationFee}
-                onChange={(e) => setDocForm({ ...docForm, consultationFee: e.target.value })}
-                className="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-white"
+                placeholder="kasun@hospital.lk"
+                value={docForm.email}
+                onChange={(e) => setDocForm({ ...docForm, email: e.target.value })}
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
               />
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-2.5 mt-2 rounded-lg bg-[#fed352] hover:bg-yellow-400 text-[#1e2a5e] font-bold transition"
-          >
-            {submitting ? "Creating Account & Profile..." : "+ Create Doctor & Profile"}
-          </button>
-        </form>
-      </div>
+            <div>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Temporary password (min 8 chars)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                placeholder="One-time password"
+                value={docForm.password}
+                onChange={(e) => setDocForm({ ...docForm, password: e.target.value })}
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
 
-      {/* Right 2 Columns: Registered Doctors Directory */}
-      <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 className="text-base font-bold text-[#fed352] flex items-center gap-2 mb-4">
-          <ShieldCheck className="w-5 h-5" /> Registered Doctors Directory ({doctors.length})
-        </h2>
-        {doctors.length === 0 ? (
-          <p className="text-xs text-slate-400">
-            No doctors added yet. Use the form on the left to onboard a doctor.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {doctors.map((doc) => (
-              <div
-                key={doc.id}
-                className="p-4 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-between"
-              >
-                <div className="text-xs space-y-1">
-                  <p className="font-bold text-sm text-white">{doc.fullName}</p>
-                  <p className="text-[#fed352] font-medium">
-                    {doc.specialty} • {doc.qualification}
-                  </p>
-                  <p className="text-slate-400">{doc.email}</p>
-                  <p className="text-slate-400">
-                    SLMC: {doc.slmcRegNumber} • Fee: LKR {doc.consultationFee}
-                  </p>
-                </div>
-                {doc.verified ? (
-                  <span className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold flex items-center gap-1">
-                    <CheckCircle className="w-4 h-4" /> Active
-                  </span>
-                ) : (
-                  <button
-                    onClick={() => approveDoctor(doc.id)}
-                    className="px-3 py-1.5 rounded-lg bg-[#fed352] text-[#1e2a5e] text-xs font-bold"
-                  >
-                    Verify
-                  </button>
-                )}
+            <div>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Specialty
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Cardiologist, Dermatologist, Pediatrician"
+                value={docForm.specialty}
+                onChange={(e) => setDocForm({ ...docForm, specialty: e.target.value })}
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Qualifications
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="MBBS, MD (Colombo)"
+                value={docForm.qualification}
+                onChange={(e) => setDocForm({ ...docForm, qualification: e.target.value })}
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                  SLMC reg no
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="SLMC-44210"
+                  value={docForm.slmcRegNumber}
+                  onChange={(e) => setDocForm({ ...docForm, slmcRegNumber: e.target.value })}
+                  className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+                />
               </div>
-            ))}
+
+              <div>
+                <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                  Fee (LKR)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={docForm.consultationFee}
+                  onChange={(e) => setDocForm({ ...docForm, consultationFee: e.target.value })}
+                  className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-1 w-full rounded-xl bg-[#0D6E63] px-4 py-2.5 text-[15px] font-semibold text-white transition-[background-color,opacity] duration-150 ease-out hover:bg-[#0A584F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E63] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? "Creating account and profile..." : "Create doctor account"}
+            </button>
+          </form>
+        </section>
+
+        {/* Right: Registered Doctors Directory */}
+        <section className="rounded-2xl border border-[#D8E2DF] bg-white lg:col-span-8">
+          <div className="flex flex-col gap-2 border-b border-[#D8E2DF] p-6 sm:flex-row sm:items-baseline sm:justify-between">
+            <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
+              Registered doctors directory
+            </h2>
+            <p className="text-[13px] font-medium text-[#4B615D] tabular-nums">
+              {doctors.length} total · {verifiedCount} verified · {pendingCount} pending
+            </p>
           </div>
-        )}
+
+          {doctors.length === 0 ? (
+            <div className="p-6 text-[15px] text-[#4B615D]">
+              No doctors registered yet. Use the onboarding form to add the first specialist.
+            </div>
+          ) : (
+            <ul className="divide-y divide-[#D8E2DF]">
+              {doctors.map((doc) => (
+                <li
+                  key={doc.id}
+                  className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1">
+                    <p className="text-[15px] font-semibold text-[#102421]">{doc.fullName}</p>
+                    <p className="text-[15px] font-medium text-[#0D6E63]">
+                      {doc.specialty} · {doc.qualification}
+                    </p>
+                    <p className="text-[13px] text-[#4B615D] tabular-nums">
+                      {doc.email} · SLMC {doc.slmcRegNumber} · {formatLkr(doc.consultationFee)}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0">
+                    {doc.verified ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B2DFD9] bg-[#E6F3F1] px-3 py-1 text-[13px] font-semibold text-[#0D6E63]">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Verified
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => approveDoctor(doc.id)}
+                        className="rounded-xl bg-[#0D6E63] px-4 py-2 text-[13px] font-semibold text-white transition-[background-color] duration-150 ease-out hover:bg-[#0A584F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E63] focus-visible:ring-offset-2"
+                      >
+                        Verify SLMC
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );

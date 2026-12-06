@@ -8,40 +8,50 @@ import { doctorService } from "@/services/doctorService";
 
 const STATUS_STYLES = {
   PENDING_PAYMENT: {
-    badge: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-    card: "border-amber-500/30",
-    label: "Pending Payment",
+    badge: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+    dot: "bg-[#D97706]",
+    label: "Pending payment",
+  },
+  BOOKED: {
+    badge: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+    dot: "bg-[#D97706]",
+    label: "Booked",
+  },
+  PENDING: {
+    badge: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+    dot: "bg-[#D97706]",
+    label: "Pending",
   },
   CONFIRMED: {
-    badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-    card: "border-emerald-500/30",
+    badge: "bg-[#E6F3F1] text-[#0D6E63] border-[#B2DFD9]",
+    dot: "bg-[#0D6E63]",
     label: "Confirmed",
   },
   COMPLETED: {
-    badge: "bg-sky-500/20 text-sky-300 border-sky-500/40",
-    card: "border-sky-500/30",
+    badge: "bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]",
+    dot: "bg-[#0284C7]",
     label: "Completed",
   },
   CANCELLED: {
-    badge: "bg-slate-500/20 text-slate-300 border-slate-500/40",
-    card: "border-slate-700",
+    badge: "bg-[#EFF4F2] text-[#4B615D] border-[#D8E2DF]",
+    dot: "bg-[#6B7F7B]",
     label: "Cancelled",
   },
   REJECTED: {
-    badge: "bg-orange-500/20 text-orange-300 border-orange-500/40",
-    card: "border-orange-500/30",
+    badge: "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]",
+    dot: "bg-[#EA580C]",
     label: "Rejected",
   },
   PAYMENT_FAILED: {
-    badge: "bg-rose-500/20 text-rose-300 border-rose-500/40",
-    card: "border-rose-500/40",
-    label: "Payment Failed",
+    badge: "bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]",
+    dot: "bg-[#E11D48]",
+    label: "Payment failed",
   },
 };
 
 export default function DoctorAppointmentsAndRx({
   doctorRecord,
-  appointments,
+  appointments = [],
   reportsByAppointment = {},
   onStatusChanged,
   notify,
@@ -58,7 +68,7 @@ export default function DoctorAppointmentsAndRx({
   const handleStatusUpdate = async (aptId, status) => {
     try {
       await appointmentService.updateStatus(aptId, status);
-      notify(`Appointment #${aptId} marked as ${status}. Notification sent via ActiveMQ!`);
+      notify(`Appointment #${aptId} marked as ${status}. Notification queued via ActiveMQ.`);
       onStatusChanged();
     } catch (err) {
       notify("Error updating status: " + err.message);
@@ -73,223 +83,365 @@ export default function DoctorAppointmentsAndRx({
         ...prescForm,
         doctorId: doctorRecord.id,
       });
-      notify("Digital prescription issued to patient!");
-      setPrescForm({ appointmentId: "", patientId: "", diagnosis: "", medications: "", notes: "" });
+      notify("Digital prescription issued to patient.");
+      setPrescForm({
+        appointmentId: "",
+        patientId: "",
+        diagnosis: "",
+        medications: "",
+        notes: "",
+      });
     } catch (err) {
       notify("Failed to issue prescription: " + err.message);
     }
   };
 
+  const handleSelectForPrescription = (apt) => {
+    setPrescForm((prev) => ({
+      ...prev,
+      appointmentId: apt.id,
+      patientId: apt.patientId,
+    }));
+    const target = document.getElementById("digital-prescription-section");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const counts = {
     ALL: appointments.length,
-    BOOKED: appointments.filter((a) => a.status === "BOOKED" || a.status === "PENDING").length,
     CONFIRMED: appointments.filter((a) => a.status === "CONFIRMED").length,
+    PENDING_PAYMENT: appointments.filter(
+      (a) => a.status === "PENDING_PAYMENT" || a.status === "BOOKED" || a.status === "PENDING"
+    ).length,
     COMPLETED: appointments.filter((a) => a.status === "COMPLETED").length,
-    CANCELLED: appointments.filter((a) => a.status === "CANCELLED").length,
+    PAYMENT_FAILED: appointments.filter((a) => a.status === "PAYMENT_FAILED").length,
+    CANCELLED: appointments.filter(
+      (a) => a.status === "CANCELLED" || a.status === "REJECTED"
+    ).length,
   };
 
   const visibleAppointments =
     statusFilter === "ALL"
       ? appointments
-      : appointments.filter((a) =>
-          statusFilter === "BOOKED"
-            ? a.status === "BOOKED" || a.status === "PENDING"
-            : a.status === statusFilter
-        );
+      : appointments.filter((a) => {
+          if (statusFilter === "PENDING_PAYMENT") {
+            return (
+              a.status === "PENDING_PAYMENT" || a.status === "BOOKED" || a.status === "PENDING"
+            );
+          }
+          if (statusFilter === "CANCELLED") {
+            return a.status === "CANCELLED" || a.status === "REJECTED";
+          }
+          return a.status === statusFilter;
+        });
+
+  const filterTabs = [
+    { key: "ALL", label: `All (${counts.ALL})` },
+    { key: "CONFIRMED", label: `Confirmed (${counts.CONFIRMED})` },
+    { key: "PENDING_PAYMENT", label: `Pending (${counts.PENDING_PAYMENT})` },
+    { key: "COMPLETED", label: `Completed (${counts.COMPLETED})` },
+    { key: "PAYMENT_FAILED", label: `Failed (${counts.PAYMENT_FAILED})` },
+    { key: "CANCELLED", label: `Cancelled (${counts.CANCELLED})` },
+  ];
 
   return (
-    <>
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <h2 className="text-base font-bold text-[#fed352]">
-            3. Scheduled Telemedicine Appointments
-          </h2>
+    <div className="space-y-6">
+      {/* Scheduled Telemedicine Appointments */}
+      <section className="rounded-2xl border border-[#D8E2DF] bg-white">
+        <div className="flex flex-col gap-4 border-b border-[#D8E2DF] p-6">
+          <div>
+            <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
+              Scheduled telemedicine appointments
+            </h2>
+            <p className="mt-1 text-[13px] text-[#4B615D]">
+              Review patient symptoms and attached lab reports before launching a consultation.
+            </p>
+          </div>
 
-          {/* Color-Coded Status Legend & Filter Pills */}
-          <div className="flex flex-wrap gap-1.5 text-[11px]">
-            {[
-              { key: "ALL", label: `All (${counts.ALL})`, active: "bg-slate-200 text-slate-900" },
-              { key: "BOOKED", label: `Booked (${counts.BOOKED})`, active: "bg-amber-500 text-slate-950" },
-              { key: "CONFIRMED", label: `Confirmed (${counts.CONFIRMED})`, active: "bg-emerald-500 text-slate-950" },
-              { key: "COMPLETED", label: `Completed (${counts.COMPLETED})`, active: "bg-blue-500 text-white" },
-              { key: "CANCELLED", label: `Cancelled (${counts.CANCELLED})`, active: "bg-red-500 text-white" },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setStatusFilter(tab.key)}
-                className={`px-2.5 py-1 rounded-full font-semibold transition ${
-                  statusFilter === tab.key
-                    ? tab.active
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          {/* Connected Segmented Status Filter */}
+          <div
+            role="tablist"
+            aria-label="Filter appointments by status"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-[#D8E2DF] bg-[#EFF4F2] p-1"
+          >
+            {filterTabs.map((tab) => {
+              const selected = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold tabular-nums transition-[background-color,color] duration-150 ease-out ${
+                    selected
+                      ? "bg-white text-[#102421] shadow-sm"
+                      : "text-[#4B615D] hover:text-[#102421]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {visibleAppointments.length === 0 ? (
-          <p className="text-xs text-slate-400">No appointments match this status.</p>
+          <div className="p-6 text-[15px] text-[#4B615D]">
+            No appointments match the selected status.
+          </div>
         ) : (
-          <div className="space-y-3">
+          <ul className="divide-y divide-[#D8E2DF]">
             {visibleAppointments.map((apt) => {
               const style = STATUS_STYLES[apt.status] || {
-                card: "bg-slate-800 border-slate-700",
-                badge: "bg-slate-700 text-slate-200",
-                dot: "bg-slate-400",
+                badge: "bg-[#EFF4F2] text-[#4B615D] border-[#D8E2DF]",
+                dot: "bg-[#6B7F7B]",
+                label: apt.status,
               };
-              const isFinalized = apt.status === "CANCELLED" || apt.status === "COMPLETED";
+              const isFinalized =
+                apt.status === "CANCELLED" ||
+                apt.status === "COMPLETED" ||
+                apt.status === "PAYMENT_FAILED" ||
+                apt.status === "REJECTED";
+              const canConsult = apt.status === "CONFIRMED";
+              const attachedReports = reportsByAppointment[apt.id] || [];
 
               return (
-                <div
+                <li
                   key={apt.id}
-                  className={`p-4 rounded-xl border flex flex-col sm:flex-row justify-between gap-3 transition ${style.card}`}
+                  className="flex flex-col justify-between gap-4 p-6 lg:flex-row lg:items-start"
                 >
-                  <div className="text-xs space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-white">
-                        Appt #{apt.id} — Patient: {apt.patientName} (ID: #{apt.patientId})
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-[15px] font-semibold text-[#102421] tabular-nums">
+                        {apt.patientName} · Appt #{apt.id} (Patient #{apt.patientId})
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1.5 ${style.badge}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${style.badge}`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
-                        {apt.status}
+                        <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                        {style.label}
                       </span>
                     </div>
-                    <p className="text-slate-200">
-                      Date: {apt.appointmentDate} at {apt.startTime}
+
+                    <p className="text-[13px] font-medium text-[#4B615D] tabular-nums">
+                      {apt.appointmentDate} at {String(apt.startTime || "").slice(0, 5)}
                     </p>
-                    <p className="text-slate-300/80">
-                      <span className="font-semibold text-slate-200">Reason:</span> {apt.reason}
+
+                    <p className="max-w-[65ch] text-[15px] text-[#102421]">
+                      <span className="font-semibold">Reason: </span>
+                      {apt.reason}
                     </p>
+
                     {apt.symptoms && (
-                      <p className="text-slate-300/90 bg-slate-900/60 border border-slate-700/70 rounded px-2.5 py-1.5 mt-1">
-                        <span className="font-semibold text-[#fed352]">Symptoms:</span> {apt.symptoms}
-                      </p>
-                    )}
-                      {/* Attached Patient Medical Reports for this Appointment */}
-                      <div className="pt-2">
-                        {(reportsByAppointment[apt.id] || []).length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] text-slate-300 font-semibold flex items-center gap-1">
-                              <FileText className="w-3.5 h-3.5 text-[#fed352]" /> Reports:
-                            </span>
-                            {reportsByAppointment[apt.id].map((rep) => (
-                              <a
-                                key={rep.id}
-                                href={patientService.getReportDownloadUrl(rep.id)}
-                                target="_blank"
-                                rel="noreferrer"
-                                title={rep.description}
-                                className="px-2 py-0.5 rounded bg-slate-900/90 border border-[#fed352]/50 text-[#fed352] hover:bg-[#fed352] hover:text-[#1e2a5e] text-[11px] font-semibold transition"
-                              >
-                                {rep.reportName}
-                              </a>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-[11px] text-slate-400 italic">No medical reports attached</p>
-                        )}
+                      <div className="max-w-[65ch] rounded-xl bg-[#FAFBFB] px-3.5 py-2.5 text-[15px] text-[#102421] ring-1 ring-inset ring-[#D8E2DF]">
+                        <span className="font-semibold text-[#0D6E63]">Symptoms: </span>
+                        {apt.symptoms}
                       </div>
+                    )}
+
+                    {/* Attached Patient Medical Reports */}
+                    <div className="pt-1">
+                      {attachedReports.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#4B615D]">
+                            <FileText className="h-4 w-4 text-[#0D6E63]" />
+                            Medical reports:
+                          </span>
+                          {attachedReports.map((rep) => (
+                            <a
+                              key={rep.id}
+                              href={patientService.getReportDownloadUrl(rep.id)}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={rep.description}
+                              className="inline-flex items-center rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-2.5 py-1 text-[13px] font-semibold text-[#0D6E63] transition-[background-color,border-color] duration-150 ease-out hover:border-[#0D6E63] hover:bg-[#E6F3F1]"
+                            >
+                              {rep.reportName}
+                            </a>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[13px] text-[#4B615D]">No medical reports attached.</p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {apt.meetingLink && apt.status !== "CANCELLED" && (
+                  {/* Consultation Actions */}
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {canConsult && apt.meetingLink ? (
                       <a
                         href={apt.meetingLink}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D6E63] px-3.5 py-2 text-[13px] font-semibold text-white transition-[background-color] duration-150 ease-out hover:bg-[#0A584F]"
                       >
-                        <Video className="w-3.5 h-3.5" /> Start Video
+                        <Video className="h-4 w-4" />
+                        Join video call
                       </a>
-                    )}
-                    {apt.status !== "CANCELLED" && (
+                    ) : apt.status === "PENDING_PAYMENT" ? (
+                      <span className="text-[13px] font-medium text-[#92400E]">
+                        Awaiting patient payment
+                      </span>
+                    ) : null}
+
+                    {!isFinalized && apt.status !== "PENDING_PAYMENT" && (
                       <button
-                        onClick={() =>
-                          setPrescForm({ ...prescForm, appointmentId: apt.id, patientId: apt.patientId })
-                        }
-                        className="px-3 py-1.5 rounded bg-[#fed352] hover:bg-yellow-400 text-[#1e2a5e] font-bold text-xs"
+                        type="button"
+                        onClick={() => handleSelectForPrescription(apt)}
+                        className="rounded-xl border border-[#0D6E63] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0D6E63] transition-[background-color,color] duration-150 ease-out hover:bg-[#E6F3F1]"
                       >
                         Prescribe
                       </button>
                     )}
+
                     {!isFinalized && (
                       <>
+                        {apt.status !== "PENDING_PAYMENT" && (
+                          <button
+                            type="button"
+                            onClick={() => handleStatusUpdate(apt.id, "COMPLETED")}
+                            className="rounded-xl border border-[#D8E2DF] bg-white px-3 py-2 text-[13px] font-semibold text-[#102421] transition-[background-color,border-color] duration-150 ease-out hover:border-[#0284C7] hover:bg-[#F0F9FF] hover:text-[#0369A1]"
+                          >
+                            Complete
+                          </button>
+                        )}
                         <button
-                          onClick={() => handleStatusUpdate(apt.id, "COMPLETED")}
-                          className="px-2.5 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
-                        >
-                          Complete
-                        </button>
-                        <button
+                          type="button"
                           onClick={() => handleStatusUpdate(apt.id, "CANCELLED")}
-                          className="px-2.5 py-1.5 rounded bg-red-600/90 hover:bg-red-500 text-white text-xs font-semibold"
+                          className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2 text-[13px] font-semibold text-[#BE123C] transition-[background-color,border-color] duration-150 ease-out hover:border-[#FDA4AF] hover:bg-[#FFE4E6]"
                         >
                           Cancel
                         </button>
                       </>
                     )}
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 className="text-base font-bold text-[#fed352] mb-4">4. Issue Digital Prescription</h2>
-        <form onSubmit={handleIssuePrescription} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+      {/* Issue Digital Prescription */}
+      <section
+        id="digital-prescription-section"
+        className="rounded-2xl border border-[#D8E2DF] bg-white p-6"
+      >
+        <div className="mb-4 border-b border-[#D8E2DF] pb-4">
+          <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
+            Issue digital prescription
+          </h2>
+          <p className="mt-1 text-[13px] text-[#4B615D]">
+            Select Prescribe on an appointment above to populate the appointment and patient IDs.
+          </p>
+        </div>
+
+        <form onSubmit={handleIssuePrescription} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="rx-appointment-id"
+                className="mb-1 block text-[13px] font-semibold text-[#102421]"
+              >
+                Appointment ID
+              </label>
+              <input
+                id="rx-appointment-id"
+                type="number"
+                placeholder="e.g. 18"
+                required
+                value={prescForm.appointmentId}
+                onChange={(e) =>
+                  setPrescForm({ ...prescForm, appointmentId: Number(e.target.value) })
+                }
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="rx-patient-id"
+                className="mb-1 block text-[13px] font-semibold text-[#102421]"
+              >
+                Patient ID
+              </label>
+              <input
+                id="rx-patient-id"
+                type="number"
+                placeholder="e.g. 2"
+                required
+                value={prescForm.patientId}
+                onChange={(e) =>
+                  setPrescForm({ ...prescForm, patientId: Number(e.target.value) })
+                }
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="rx-diagnosis"
+              className="mb-1 block text-[13px] font-semibold text-[#102421]"
+            >
+              Clinical diagnosis
+            </label>
             <input
-              type="number"
-              placeholder="Appointment ID"
+              id="rx-diagnosis"
+              type="text"
+              placeholder="e.g. Mild hypertension follow-up"
               required
-              value={prescForm.appointmentId}
-              onChange={(e) => setPrescForm({ ...prescForm, appointmentId: Number(e.target.value) })}
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-            <input
-              type="number"
-              placeholder="Patient ID"
-              required
-              value={prescForm.patientId}
-              onChange={(e) => setPrescForm({ ...prescForm, patientId: Number(e.target.value) })}
-              className="p-2.5 rounded bg-slate-800 border border-slate-700"
+              value={prescForm.diagnosis}
+              onChange={(e) => setPrescForm({ ...prescForm, diagnosis: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
             />
           </div>
-          <input
-            type="text"
-            placeholder="Clinical Diagnosis"
-            required
-            value={prescForm.diagnosis}
-            onChange={(e) => setPrescForm({ ...prescForm, diagnosis: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <textarea
-            placeholder="Medications & Dosage (e.g. Atorvastatin 10mg - 1 tablet nightly for 30 days)"
-            rows={2}
-            required
-            value={prescForm.medications}
-            onChange={(e) => setPrescForm({ ...prescForm, medications: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <input
-            type="text"
-            placeholder="Follow-up instructions"
-            value={prescForm.notes}
-            onChange={(e) => setPrescForm({ ...prescForm, notes: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <button type="submit" className="px-6 py-2.5 rounded-lg bg-[#fed352] text-[#1e2a5e] font-bold">
-            Issue Prescription
+
+          <div>
+            <label
+              htmlFor="rx-medications"
+              className="mb-1 block text-[13px] font-semibold text-[#102421]"
+            >
+              Medications and dosage
+            </label>
+            <textarea
+              id="rx-medications"
+              placeholder="e.g. Atorvastatin 10mg, 1 tablet nightly for 30 days"
+              rows={3}
+              required
+              value={prescForm.medications}
+              onChange={(e) => setPrescForm({ ...prescForm, medications: e.target.value })}
+              className="w-full resize-y rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="rx-notes"
+              className="mb-1 block text-[13px] font-semibold text-[#102421]"
+            >
+              Follow-up instructions (optional)
+            </label>
+            <input
+              id="rx-notes"
+              type="text"
+              placeholder="e.g. Repeat lipid profile in 4 weeks"
+              value={prescForm.notes}
+              onChange={(e) => setPrescForm({ ...prescForm, notes: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="rounded-xl bg-[#0D6E63] px-6 py-2.5 text-[15px] font-semibold text-white transition-[background-color] duration-150 ease-out hover:bg-[#0A584F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E63] focus-visible:ring-offset-2"
+          >
+            Issue prescription
           </button>
         </form>
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

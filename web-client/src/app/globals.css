@@ -3,25 +3,59 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --surface-page: #f6f8f7;
+  --surface-card: #ffffff;
+  --surface-subtle: #eff4f2;
+  --border-mineral: #d8e2df;
+  --border-strong: #b8c9c4;
+  --ink-primary: #102421;
+  --ink-muted: #4b615d;
+  --accent-teal: #0d6e63;
+  --accent-teal-hover: #0a584f;
+  --accent-teal-soft: #e6f3f1;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background-color: var(--surface-page);
+    color: var(--ink-primary);
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 1.55;
+    background-color: var(--surface-page);
+    color: var(--ink-primary);
+  }
+
+  input,
+  textarea,
+  select {
+    color: var(--ink-primary);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #6b7f7b;
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+.font-display {
+  font-family: var(--font-serif), Georgia, serif;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

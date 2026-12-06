@@ -12,14 +12,20 @@ function getMinutesDiff(startStr, endStr) {
 }
 
 function getLocalTodayStr() {
-  return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local timezone
+  return new Date().toLocaleDateString("en-CA");
 }
 
-export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], onUpdated, notify }) {
+export default function DoctorProfileAndSlots({
+  user,
+  doctorRecord,
+  slots = [],
+  onUpdated,
+  notify,
+}) {
   const todayStr = getLocalTodayStr();
 
   const [profile, setProfile] = useState({
-    fullName: user.fullName || "",
+    fullName: user?.fullName || "",
     email: "",
     specialty: "Cardiologist",
     qualification: "MBBS, MD",
@@ -41,7 +47,6 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
   const previewCount = durationMins >= 30 ? Math.floor(durationMins / 10) : 0;
   const isPastDate = !slotForm.availableDate || slotForm.availableDate < todayStr;
 
-  // Hide expired unbooked slots (defense-in-depth alongside doctor-service filtering)
   const activeOpenSlots = slots.filter(
     (s) =>
       !s.booked &&
@@ -85,7 +90,7 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
         endTime: toSqlTime(slotForm.endTime),
       });
       const count = Array.isArray(created) ? created.length : previewCount;
-      notify(`${count} appointment slots (10 mins each) generated and published!`);
+      notify(`${count} appointment slots (10 mins each) generated and published.`);
       onUpdated();
     } catch (err) {
       notify("Failed to publish slots: " + err.message);
@@ -94,119 +99,183 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
 
   return (
     <div className="space-y-6">
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 className="text-base font-bold text-[#fed352] mb-3">1. Doctor Profile</h2>
-        {doctorRecord && (
-          <p className="text-xs mb-3">
-            Status:{" "}
-            <span className={doctorRecord.verified ? "text-emerald-400 font-bold" : "text-amber-400 font-bold"}>
-              {doctorRecord.verified ? "Verified by Admin" : "Pending Admin Verification"}
+      {/* Doctor Credentials */}
+      <section className="rounded-2xl border border-[#D8E2DF] bg-white p-6">
+        <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-[#D8E2DF] pb-4">
+          <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
+            Doctor credentials
+          </h2>
+          {doctorRecord && (
+            <span
+              className={`text-[13px] font-semibold ${
+                doctorRecord.verified ? "text-[#0D6E63]" : "text-[#B45309]"
+              }`}
+            >
+              {doctorRecord.verified ? "SLMC verified" : "Pending admin verification"}
             </span>
-          </p>
-        )}
-        <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
-          <input
-            type="text"
-            placeholder="Doctor Full Name"
-            required
-            value={profile.fullName}
-            onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <input
-            type="email"
-            placeholder="Official Email"
-            required
-            value={profile.email}
-            onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <input
-            type="text"
-            placeholder="Specialty (e.g. Cardiologist)"
-            required
-            value={profile.specialty}
-            onChange={(e) => setProfile({ ...profile, specialty: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <input
-            type="text"
-            placeholder="Qualifications"
-            value={profile.qualification}
-            onChange={(e) => setProfile({ ...profile, qualification: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <div className="grid grid-cols-2 gap-2">
+          )}
+        </div>
+
+        <form onSubmit={handleSaveProfile} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+              Full name
+            </label>
             <input
               type="text"
-              placeholder="SLMC Reg No"
-              value={profile.slmcRegNumber}
-              onChange={(e) => setProfile({ ...profile, slmcRegNumber: e.target.value })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-            />
-            <input
-              type="number"
-              placeholder="Fee (LKR)"
-              value={profile.consultationFee}
-              onChange={(e) => setProfile({ ...profile, consultationFee: Number(e.target.value) })}
-              className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
+              placeholder="Dr. Kasun Perera"
+              required
+              value={profile.fullName}
+              onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
             />
           </div>
-          <button type="submit" className="w-full py-2.5 rounded-lg bg-[#fed352] text-[#1e2a5e] font-bold">
-            Update Doctor Profile
+
+          <div>
+            <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+              Official email
+            </label>
+            <input
+              type="email"
+              placeholder="doctor@smarthealth.lk"
+              required
+              value={profile.email}
+              onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+              Specialty
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Cardiologist"
+              required
+              value={profile.specialty}
+              onChange={(e) => setProfile({ ...profile, specialty: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+              Qualifications
+            </label>
+            <input
+              type="text"
+              placeholder="MBBS, MD"
+              value={profile.qualification}
+              onChange={(e) => setProfile({ ...profile, qualification: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                SLMC registration
+              </label>
+              <input
+                type="text"
+                placeholder="SLMC-44210"
+                value={profile.slmcRegNumber}
+                onChange={(e) => setProfile({ ...profile, slmcRegNumber: e.target.value })}
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Consultation fee (LKR)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={profile.consultationFee}
+                onChange={(e) =>
+                  setProfile({ ...profile, consultationFee: Number(e.target.value) })
+                }
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="mt-1 w-full rounded-xl bg-[#0D6E63] px-4 py-2.5 text-[15px] font-semibold text-white transition-[background-color] duration-150 ease-out hover:bg-[#0A584F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E63] focus-visible:ring-offset-2"
+          >
+            Update doctor profile
           </button>
         </form>
-      </div>
+      </section>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 className="text-base font-bold text-[#fed352] mb-1">2. Publish Availability Window</h2>
-        <p className="text-[11px] text-slate-400 mb-3">
-          Enter your available time (minimum 30 mins). The system automatically splits it into 10-minute slots.
-        </p>
-        <form onSubmit={handleAddSlot} className="space-y-3 text-xs">
-          <input
-            type="date"
-            min={todayStr}
-            required
-            value={slotForm.availableDate}
-            onChange={(e) => setSlotForm({ ...slotForm, availableDate: e.target.value })}
-            className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
-          />
-          <div className="grid grid-cols-2 gap-2">
+      {/* Publish Availability Window */}
+      <section className="rounded-2xl border border-[#D8E2DF] bg-white p-6">
+        <div className="mb-4 border-b border-[#D8E2DF] pb-4">
+          <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
+            Publish availability window
+          </h2>
+          <p className="mt-1 text-[13px] text-[#4B615D]">
+            Choose at least 30 minutes. Sessions are automatically sliced into 10-minute slots.
+          </p>
+        </div>
+
+        <form onSubmit={handleAddSlot} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-[13px] font-semibold text-[#102421]">Date</label>
+            <input
+              type="date"
+              min={todayStr}
+              required
+              value={slotForm.availableDate}
+              onChange={(e) => setSlotForm({ ...slotForm, availableDate: e.target.value })}
+              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">From</label>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                Start time
+              </label>
               <input
                 type="time"
                 required
                 value={slotForm.startTime}
                 onChange={(e) => setSlotForm({ ...slotForm, startTime: e.target.value })}
-                className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
               />
             </div>
+
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">To</label>
+              <label className="mb-1 block text-[13px] font-semibold text-[#102421]">
+                End time
+              </label>
               <input
                 type="time"
                 required
                 value={slotForm.endTime}
                 onChange={(e) => setSlotForm({ ...slotForm, endTime: e.target.value })}
-                className="w-full p-2.5 rounded bg-slate-800 border border-slate-700"
+                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700 text-[11px]">
+          <div className="rounded-xl bg-[#EFF4F2] px-3.5 py-2.5 text-[13px]">
             {isPastDate ? (
-              <span className="text-red-400">
-                Please choose today ({todayStr}) or a future date.
+              <span className="font-medium text-[#BE123C]">
+                Choose today ({todayStr}) or a future date.
               </span>
             ) : durationMins >= 30 ? (
-              <span className="text-emerald-400">
-                Will automatically generate <strong>{previewCount} slots</strong> (10 mins each)
+              <span className="text-[#102421]">
+                Generates <strong className="tabular-nums">{previewCount} slots</strong> of 10
+                minutes each.
               </span>
             ) : (
-              <span className="text-red-400">
-                Window must be at least 30 minutes (currently {Math.max(0, durationMins)} mins)
+              <span className="font-medium text-[#BE123C] tabular-nums">
+                Window must be at least 30 minutes (currently {Math.max(0, durationMins)} mins).
               </span>
             )}
           </div>
@@ -214,31 +283,32 @@ export default function DoctorProfileAndSlots({ user, doctorRecord, slots = [], 
           <button
             type="submit"
             disabled={durationMins < 30 || isPastDate}
-            className="w-full py-2.5 rounded-lg bg-[#1e2a5e] border border-[#fed352]/50 text-[#fed352] font-bold disabled:opacity-40"
+            className="w-full rounded-xl border border-[#0D6E63] bg-white px-4 py-2.5 text-[15px] font-semibold text-[#0D6E63] transition-[background-color,color,opacity] duration-150 ease-out hover:bg-[#0D6E63] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E63] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            + Generate & Publish {previewCount > 0 ? `${previewCount} Slots` : "Slots"}
+            Publish {previewCount > 0 ? `${previewCount} slots` : "slots"}
           </button>
         </form>
 
         {activeOpenSlots.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-slate-800">
-            <p className="text-[11px] font-semibold text-slate-300 mb-2">
-              Open Unbooked Slots ({activeOpenSlots.length})
+          <div className="mt-5 border-t border-[#D8E2DF] pt-4">
+            <p className="mb-2.5 text-[13px] font-semibold text-[#102421] tabular-nums">
+              Open unbooked slots ({activeOpenSlots.length})
             </p>
-            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+            <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto">
               {activeOpenSlots.map((s) => (
                 <span
                   key={s.id}
-                  className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200 flex items-center gap-1"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-2.5 py-1.5 text-[13px] text-[#102421] tabular-nums"
                 >
-                  <Clock className="w-3 h-3 text-[#fed352]" />
-                  {s.availableDate} {String(s.startTime).slice(0, 5)}–{String(s.endTime).slice(0, 5)}
+                  <Clock className="h-3.5 w-3.5 text-[#0D6E63]" />
+                  {s.availableDate} {String(s.startTime).slice(0, 5)}-
+                  {String(s.endTime).slice(0, 5)}
                 </span>
               ))}
             </div>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

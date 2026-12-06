@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
+import DashboardHeader from "@/components/common/DashboardHeader";
 import StatusBanner from "@/components/layout/StatusBanner";
 import PasswordRotationGate from "@/components/auth/PasswordRotationGate";
 import PatientWorkspace from "@/components/patient/PatientWorkspace";
@@ -31,14 +31,16 @@ export default function DashboardPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-[#0f172a] text-slate-100">
-      <Navbar user={user} onLogout={handleLogout} />
+    <div className="min-h-screen bg-[#F6F8F7] text-[#102421]">
+      <DashboardHeader user={user} onLogout={handleLogout} />
       <StatusBanner message={statusMsg} onClear={() => setStatusMsg("")} />
 
       {user.passwordChangeRequired ? (
-        <PasswordRotationGate onSuccess={setUser} notify={setStatusMsg} />
+        <main className="mx-auto max-w-xl px-4 py-12 sm:px-6">
+          <PasswordRotationGate onSuccess={setUser} notify={setStatusMsg} />
+        </main>
       ) : (
-        <main className="max-w-7xl mx-auto p-6">
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           {user.role === "PATIENT" && <PatientWorkspace user={user} notify={setStatusMsg} />}
           {user.role === "DOCTOR" && <DoctorWorkspace user={user} notify={setStatusMsg} />}
           {user.role === "ADMIN" && <AdminWorkspace notify={setStatusMsg} />}

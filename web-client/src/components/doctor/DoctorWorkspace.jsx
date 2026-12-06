@@ -48,22 +48,36 @@ export default function DoctorWorkspace({ user, notify }) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <DoctorProfileAndSlots
-        user={user}
-        doctorRecord={doctorRecord}
-        slots={slots}
-        onUpdated={loadDoctorData}
-        notify={notify}
-      />
-      <div className="lg:col-span-2 space-y-6">
-        <DoctorAppointmentsAndRx
-          doctorRecord={doctorRecord}
-          appointments={appointments}
-          reportsByAppointment={reportsByAppointment}
-          onStatusChanged={loadDoctorData}
-          notify={notify}
-        />
+    <div className="space-y-6">
+      <div className="border-b border-[#D8E2DF] pb-4">
+        <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-[#102421]">
+          Doctor console
+        </h1>
+        <p className="mt-1 max-w-[65ch] text-[15px] text-[#4B615D]">
+          Manage your SLMC credentials, publish 10-minute consultation windows, review patient
+          reports, and issue digital prescriptions.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-4">
+          <DoctorProfileAndSlots
+            user={user}
+            doctorRecord={doctorRecord}
+            slots={slots}
+            onUpdated={loadDoctorData}
+            notify={notify}
+          />
+        </div>
+        <div className="lg:col-span-8">
+          <DoctorAppointmentsAndRx
+            doctorRecord={doctorRecord}
+            appointments={appointments}
+            reportsByAppointment={reportsByAppointment}
+            onStatusChanged={loadDoctorData}
+            notify={notify}
+          />
+        </div>
       </div>
     </div>
   );
