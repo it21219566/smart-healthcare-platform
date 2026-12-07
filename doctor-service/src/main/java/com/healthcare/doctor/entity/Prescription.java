@@ -28,8 +28,10 @@ public class Prescription {
     private String diagnosis;
 
     @Column(columnDefinition = "TEXT", nullable = false)
-    private String medications; // JSON or formatted medication instructions
+    private String medications; // JSON array of {medication, dosage} entries
 
+    @Column(columnDefinition = "TEXT")
     private String notes;
+
     private LocalDateTime issuedAt;
 }

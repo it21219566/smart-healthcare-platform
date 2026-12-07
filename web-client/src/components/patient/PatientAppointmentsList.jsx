@@ -35,6 +35,56 @@ const STATUS_STYLES = {
   },
 };
 
+function parseMedications(raw) {
+  if (!raw) return [];
+
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => ({
+        medication: String(item.medication || item.name || "").trim(),
+        dosage: String(item.dosage || "").trim(),
+      }))
+      .filter((item) => item.medication || item.dosage);
+  }
+
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+
+    // Structured JSON array saved by PrescriptionModal
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .map((item) => ({
+              medication: String(item.medication || item.name || "").trim(),
+              dosage: String(item.dosage || "").trim(),
+            }))
+            .filter((item) => item.medication || item.dosage);
+        }
+      } catch (_) {
+        // Fall through to legacy plain-text parser
+      }
+    }
+
+    // Legacy plain-text prescriptions (split on newlines or semicolons)
+    return trimmed
+      .split(/\r?\n|;/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const parts = line.split(/\s+-\s+/);
+        if (parts.length >= 2) {
+          return { medication: parts[0].trim(), dosage: parts.slice(1).join(" - ").trim() };
+        }
+        return { medication: line, dosage: "" };
+      });
+  }
+
+  return [];
+}
+
 export default function PatientAppointmentsList({ appointments = [], prescriptions = [] }) {
   return (
     <div className="space-y-6">
@@ -132,30 +182,68 @@ export default function PatientAppointmentsList({ appointments = [], prescriptio
           </div>
         ) : (
           <ul className="divide-y divide-[#D8E2DF]">
-            {prescriptions.map((pr) => (
-              <li key={pr.id} className="space-y-2 p-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-[15px] font-semibold text-[#102421]">{pr.diagnosis}</p>
-                  {pr.appointmentId && (
-                    <span className="text-[13px] text-[#4B615D] tabular-nums">
-                      Appointment #{pr.appointmentId}
-                    </span>
+            {prescriptions.map((pr) => {
+              const medList = parseMedications(pr.medications);
+
+              return (
+                <li key={pr.id} className="space-y-3.5 p-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-[13px] font-semibold text-[#4B615D]">
+                        Clinical diagnosis
+                      </p>
+                      <p className="mt-0.5 max-w-[65ch] whitespace-pre-line text-[15px] font-semibold text-[#102421]">
+                        {pr.diagnosis}
+                      </p>
+                    </div>
+                    {pr.appointmentId && (
+                      <span className="text-[13px] text-[#4B615D] tabular-nums">
+                        Appointment #{pr.appointmentId}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Structured Medications & Dosage List */}
+                  <div className="rounded-xl bg-[#FAFBFB] ring-1 ring-inset ring-[#D8E2DF]">
+                    <div className="border-b border-[#D8E2DF] px-4 py-2.5">
+                      <p className="text-[13px] font-semibold text-[#0D6E63]">
+                        Prescribed medications ({medList.length})
+                      </p>
+                    </div>
+                    {medList.length === 0 ? (
+                      <p className="px-4 py-3 text-[15px] text-[#4B615D]">
+                        No medications listed.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-[#D8E2DF]">
+                        {medList.map((item, idx) => (
+                          <li
+                            key={idx}
+                            className="flex flex-col justify-between gap-1 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4"
+                          >
+                            <span className="text-[15px] font-semibold text-[#102421]">
+                              {idx + 1}. {item.medication}
+                            </span>
+                            {item.dosage && (
+                              <span className="text-[15px] text-[#4B615D]">
+                                {item.dosage}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  {pr.notes && (
+                    <p className="max-w-[65ch] whitespace-pre-line text-[13px] text-[#4B615D]">
+                      <span className="font-semibold text-[#102421]">Follow-up notes: </span>
+                      {pr.notes}
+                    </p>
                   )}
-                </div>
-
-                <div className="rounded-xl bg-[#FAFBFB] px-4 py-3 text-[15px] text-[#102421] ring-1 ring-inset ring-[#D8E2DF]">
-                  <span className="font-semibold text-[#0D6E63]">Medications: </span>
-                  {pr.medications}
-                </div>
-
-                {pr.notes && (
-                  <p className="max-w-[65ch] text-[13px] text-[#4B615D]">
-                    <span className="font-semibold text-[#102421]">Follow-up notes: </span>
-                    {pr.notes}
-                  </p>
-                )}
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

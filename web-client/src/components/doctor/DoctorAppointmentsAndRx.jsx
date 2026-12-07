@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Video, FileText } from "lucide-react";
 import { patientService } from "@/services/patientService";
 import { appointmentService } from "@/services/appointmentService";
-import { doctorService } from "@/services/doctorService";
+import PrescriptionModal from "./PrescriptionModal";
 
 const STATUS_STYLES = {
   PENDING_PAYMENT: {
@@ -57,13 +57,7 @@ export default function DoctorAppointmentsAndRx({
   notify,
 }) {
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [prescForm, setPrescForm] = useState({
-    appointmentId: "",
-    patientId: "",
-    diagnosis: "",
-    medications: "",
-    notes: "",
-  });
+  const [prescribingAppointment, setPrescribingAppointment] = useState(null);
 
   const handleStatusUpdate = async (aptId, status) => {
     try {
@@ -72,39 +66,6 @@ export default function DoctorAppointmentsAndRx({
       onStatusChanged();
     } catch (err) {
       notify("Error updating status: " + err.message);
-    }
-  };
-
-  const handleIssuePrescription = async (e) => {
-    e.preventDefault();
-    if (!doctorRecord) return;
-    try {
-      await doctorService.issuePrescription({
-        ...prescForm,
-        doctorId: doctorRecord.id,
-      });
-      notify("Digital prescription issued to patient.");
-      setPrescForm({
-        appointmentId: "",
-        patientId: "",
-        diagnosis: "",
-        medications: "",
-        notes: "",
-      });
-    } catch (err) {
-      notify("Failed to issue prescription: " + err.message);
-    }
-  };
-
-  const handleSelectForPrescription = (apt) => {
-    setPrescForm((prev) => ({
-      ...prev,
-      appointmentId: apt.id,
-      patientId: apt.patientId,
-    }));
-    const target = document.getElementById("digital-prescription-section");
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
 
@@ -146,8 +107,7 @@ export default function DoctorAppointmentsAndRx({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Scheduled Telemedicine Appointments */}
+    <>
       <section className="rounded-2xl border border-[#D8E2DF] bg-white">
         <div className="flex flex-col gap-4 border-b border-[#D8E2DF] p-6">
           <div>
@@ -155,11 +115,11 @@ export default function DoctorAppointmentsAndRx({
               Scheduled telemedicine appointments
             </h2>
             <p className="mt-1 text-[13px] text-[#4B615D]">
-              Review patient symptoms and attached lab reports before launching a consultation.
+              Review patient symptoms and attached lab reports before launching a consultation or
+              issuing a prescription.
             </p>
           </div>
 
-          {/* Connected Segmented Status Filter */}
           <div
             role="tablist"
             aria-label="Filter appointments by status"
@@ -205,6 +165,7 @@ export default function DoctorAppointmentsAndRx({
                 apt.status === "PAYMENT_FAILED" ||
                 apt.status === "REJECTED";
               const canConsult = apt.status === "CONFIRMED";
+              const canPrescribe = apt.status === "CONFIRMED" || apt.status === "COMPLETED";
               const attachedReports = reportsByAppointment[apt.id] || [];
 
               return (
@@ -286,10 +247,10 @@ export default function DoctorAppointmentsAndRx({
                       </span>
                     ) : null}
 
-                    {!isFinalized && apt.status !== "PENDING_PAYMENT" && (
+                    {canPrescribe && (
                       <button
                         type="button"
-                        onClick={() => handleSelectForPrescription(apt)}
+                        onClick={() => setPrescribingAppointment(apt)}
                         className="rounded-xl border border-[#0D6E63] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0D6E63] transition-[background-color,color] duration-150 ease-out hover:bg-[#E6F3F1]"
                       >
                         Prescribe
@@ -324,124 +285,13 @@ export default function DoctorAppointmentsAndRx({
         )}
       </section>
 
-      {/* Issue Digital Prescription */}
-      <section
-        id="digital-prescription-section"
-        className="rounded-2xl border border-[#D8E2DF] bg-white p-6"
-      >
-        <div className="mb-4 border-b border-[#D8E2DF] pb-4">
-          <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#102421]">
-            Issue digital prescription
-          </h2>
-          <p className="mt-1 text-[13px] text-[#4B615D]">
-            Select Prescribe on an appointment above to populate the appointment and patient IDs.
-          </p>
-        </div>
-
-        <form onSubmit={handleIssuePrescription} className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="rx-appointment-id"
-                className="mb-1 block text-[13px] font-semibold text-[#102421]"
-              >
-                Appointment ID
-              </label>
-              <input
-                id="rx-appointment-id"
-                type="number"
-                placeholder="e.g. 18"
-                required
-                value={prescForm.appointmentId}
-                onChange={(e) =>
-                  setPrescForm({ ...prescForm, appointmentId: Number(e.target.value) })
-                }
-                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="rx-patient-id"
-                className="mb-1 block text-[13px] font-semibold text-[#102421]"
-              >
-                Patient ID
-              </label>
-              <input
-                id="rx-patient-id"
-                type="number"
-                placeholder="e.g. 2"
-                required
-                value={prescForm.patientId}
-                onChange={(e) =>
-                  setPrescForm({ ...prescForm, patientId: Number(e.target.value) })
-                }
-                className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] tabular-nums transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="rx-diagnosis"
-              className="mb-1 block text-[13px] font-semibold text-[#102421]"
-            >
-              Clinical diagnosis
-            </label>
-            <input
-              id="rx-diagnosis"
-              type="text"
-              placeholder="e.g. Mild hypertension follow-up"
-              required
-              value={prescForm.diagnosis}
-              onChange={(e) => setPrescForm({ ...prescForm, diagnosis: e.target.value })}
-              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="rx-medications"
-              className="mb-1 block text-[13px] font-semibold text-[#102421]"
-            >
-              Medications and dosage
-            </label>
-            <textarea
-              id="rx-medications"
-              placeholder="e.g. Atorvastatin 10mg, 1 tablet nightly for 30 days"
-              rows={3}
-              required
-              value={prescForm.medications}
-              onChange={(e) => setPrescForm({ ...prescForm, medications: e.target.value })}
-              className="w-full resize-y rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="rx-notes"
-              className="mb-1 block text-[13px] font-semibold text-[#102421]"
-            >
-              Follow-up instructions (optional)
-            </label>
-            <input
-              id="rx-notes"
-              type="text"
-              placeholder="e.g. Repeat lipid profile in 4 weeks"
-              value={prescForm.notes}
-              onChange={(e) => setPrescForm({ ...prescForm, notes: e.target.value })}
-              className="w-full rounded-lg border border-[#D8E2DF] bg-[#F6F8F7] px-3 py-2 text-[15px] text-[#102421] transition-[border-color,background-color] duration-150 ease-out focus:border-[#0D6E63] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="rounded-xl bg-[#0D6E63] px-6 py-2.5 text-[15px] font-semibold text-white transition-[background-color] duration-150 ease-out hover:bg-[#0A584F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E63] focus-visible:ring-offset-2"
-          >
-            Issue prescription
-          </button>
-        </form>
-      </section>
-    </div>
+      <PrescriptionModal
+        appointment={prescribingAppointment}
+        doctorRecord={doctorRecord}
+        onClose={() => setPrescribingAppointment(null)}
+        onIssued={onStatusChanged}
+        notify={notify}
+      />
+    </>
   );
 }
